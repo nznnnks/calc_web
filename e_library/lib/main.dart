@@ -3,6 +3,8 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'app.dart';
+import 'auth/auth_controller.dart';
 import 'models/product.dart';
 import 'models/brand.dart';
 import 'models/catalog_query.dart';
@@ -10,14 +12,23 @@ import 'repositories/product_repository.dart';
 import 'repositories/brand_repository.dart';
 import 'state/catalog_notifier.dart';
 import 'state/cart_notifier.dart';
-import 'management_app.dart';
 import 'screens/catalog_screen.dart';
 import 'screens/detail_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
-  runApp(ManagementApp());
+  final auth = AuthController();
+  // Восстанавливаем сессию до построения интерфейса: если токены сохранены,
+  // пользователь сразу остаётся в системе (пункт 4).
+  await auth.restore();
+  runApp(RollApp(auth: auth));
 }
+
+// ---------------------------------------------------------------------------
+// Демонстрационный каталог на памяти (первая часть задания) сохраняется для
+// тестов catalog_test.dart.
+// ---------------------------------------------------------------------------
 
 GoRouter createRouter({String? initialLocation}) => GoRouter(
   initialLocation: initialLocation,

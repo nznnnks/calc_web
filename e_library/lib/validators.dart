@@ -1,3 +1,18 @@
+/// Проверка надёжности пароля: не менее 8 символов, цифра, специальный
+/// символ. Используется и при регистрации (по мере ввода), и на сервере.
+String? passwordError(String value) {
+  if (value.length < 8) return 'Пароль должен быть не короче 8 символов';
+  if (!RegExp(r'\d').hasMatch(value)) return 'Пароль должен содержать цифру';
+  if (!RegExp(r'[^A-Za-z0-9\s]').hasMatch(value)) {
+    return 'Пароль должен содержать специальный символ';
+  }
+  return null;
+}
+
+bool passwordHasDigit(String value) => RegExp(r'\d').hasMatch(value);
+bool passwordHasSpecial(String value) =>
+    RegExp(r'[^A-Za-z0-9\s]').hasMatch(value);
+
 String? validateValue(String value, {bool number = false, bool email = false}) {
   final text = value.trim();
   if (text.isEmpty) return 'Обязательное поле';

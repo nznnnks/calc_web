@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import 'shop_database.dart';
 import 'validators.dart';
+import 'auth/auth_controller.dart';
+import 'auth/roles.dart';
 import 'repositories/api_repository.dart' show ApiFailure;
 
 class ManagementApp extends StatelessWidget {
@@ -187,6 +189,9 @@ class _ManagementListState extends State<ManagementList> {
   @override
   Widget build(BuildContext context) {
     final db = context.watch<ShopDatabase>();
+    final role = context.watch<AuthController>().user?.role;
+    final canManageRole = canManage(role);
+    final isAdminRole = isAdmin(role);
     final type = widget.type;
     if (!entityNames.containsKey(type)) {
       return const Scaffold(body: Center(child: Text('Страница не найдена')));
@@ -218,41 +223,34 @@ class _ManagementListState extends State<ManagementList> {
         ? selected.toList()
         : [r.id];
     List<Widget> actions(ShopRecord r) => [
-      IconButton(
-        tooltip: 'Изменить',
-        onPressed: () => context.go('/$type/${r.id}/edit'),
-        icon: const Icon(Icons.edit),
-      ),
-      IconButton(
-        tooltip: r.deleted ? 'Восстановить' : 'Удалить',
-        onPressed: () => action(idsOf(r), restore: r.deleted),
-        icon: Icon(r.deleted ? Icons.restore : Icons.delete_outline),
-      ),
-      IconButton(
-        tooltip: 'Удалить навсегда',
-        onPressed: () => action(idsOf(r), hard: true),
-        icon: const Icon(Icons.delete_forever),
-      ),
-    ];
-    return Scaffold(
-      appBar: AppBar(title: Text('ROLL · ${entityNames[type]}')),
-      drawer: Drawer(
-        child: SafeArea(
-          child: ListView(
-            children: [
-              for (final e in entityNames.entries)
-                ListTile(
-                  title: Text(e.value),
-                  selected: e.key == type,
-                  onTap: () => context.go('/${e.key}'),
-                ),
-            ],
-          ),
+      if (canManageRole)
+        IconButton(
+          tooltip: 'Изменить',
+          onPressed: () => context.go('/$type/${r.id}/edit'),
+          icon: const Icon(Icons.edit),
         ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+      if (canManageRole && !r.deleted)
+        IconButton(
+          tooltip: 'Удалить',
+          onPressed: () => action(idsOf(r)),
+          icon: const Icon(Icons.delete_outline),
+        ),
+      if (isAdminRole && r.deleted)
+        IconButton(
+          tooltip: 'Восстановить',
+          onPressed: () => action(idsOf(r), restore: true),
+          icon: const Icon(Icons.restore),
+        ),
+      if (isAdminRole)
+        IconButton(
+          tooltip: 'Удалить навсегда',
+          onPressed: () => action(idsOf(r), hard: true),
+          icon: const Icon(Icons.delete_forever),
+        ),
+    ];
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
           children: [
             if (db.notice != null) Text(db.notice!),
             ConstrainedBox(
@@ -305,11 +303,12 @@ class _ManagementListState extends State<ManagementList> {
                             ),
                           ),
                         ],
-                        FilledButton.icon(
-                          onPressed: () => context.go('/$type/new'),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Создать'),
-                        ),
+                        if (canManageRole)
+                          FilledButton.icon(
+                            onPressed: () => context.go('/$type/new'),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Создать'),
+                          ),
                         SizedBox(
                           width: 230,
                           child: TextFormField(
@@ -351,11 +350,12 @@ class _ManagementListState extends State<ManagementList> {
                             onFieldSubmitted: (v) => change('filter', v),
                           ),
                         ),
-                        FilterChip(
-                          label: const Text('Показать удалённые'),
-                          selected: include,
-                          onSelected: (v) => change('deleted', '$v'),
-                        ),
+                        if (canManageRole)
+                          FilterChip(
+                            label: const Text('Показать удалённые'),
+                            selected: include,
+                            onSelected: (v) => change('deleted', '$v'),
+                          ),
                         TextButton(
                           onPressed: () => context.go('/$type'),
                           child: const Text('Сбросить'),
@@ -400,15 +400,18 @@ class _ManagementListState extends State<ManagementList> {
                           Card(
                             child: Column(
                               children: [
-                                CheckboxListTile(
-                                  value: selected.contains(r.id),
-                                  onChanged: (v) => setState(
-                                    () => v == true
-                                        ? selected.add(r.id)
-                                        : selected.remove(r.id),
-                                  ),
-                                  title: name(r),
-                                ),
+                                if (canManageRole)
+                                  CheckboxListTile(
+                                    value: selected.contains(r.id),
+                                    onChanged: (v) => setState(
+                                      () => v == true
+                                          ? selected.add(r.id)
+                                          : selected.remove(r.id),
+                                    ),
+                                    title: name(r),
+                                  )
+                                else
+                                  ListTile(title: name(r)),
                                 for (final f in fields.skip(1))
                                   Text('${labels[f]}: ${r.data[f] ?? ''}'),
                                 Wrap(children: actions(r)),
@@ -448,11 +451,13 @@ class _ManagementListState extends State<ManagementList> {
                             for (final r in visible)
                               DataRow(
                                 selected: selected.contains(r.id),
-                                onSelectChanged: (v) => setState(
-                                  () => v == true
-                                      ? selected.add(r.id)
-                                      : selected.remove(r.id),
-                                ),
+                                onSelectChanged: canManageRole
+                                    ? (v) => setState(
+                                        () => v == true
+                                            ? selected.add(r.id)
+                                            : selected.remove(r.id),
+                                      )
+                                    : null,
                                 cells: [
                                   for (final f in fields)
                                     DataCell(
@@ -506,7 +511,6 @@ class _ManagementListState extends State<ManagementList> {
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -515,15 +519,10 @@ class RecordDetail extends StatelessWidget {
   final String type, id;
   const RecordDetail({super.key, required this.type, required this.id});
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Карточка'),
-      leading: IconButton(
-        onPressed: () => context.go('/$type'),
-        icon: const Icon(Icons.arrow_back),
-      ),
-    ),
-    body: FutureBuilder<ShopRecord>(
+  Widget build(BuildContext context) {
+    final role = context.watch<AuthController>().user?.role;
+    final canManageRole = canManage(role);
+    return FutureBuilder<ShopRecord>(
       future: context.read<ShopDatabase>().getRecord(type, id),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
@@ -547,17 +546,23 @@ class RecordDetail extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            TextButton.icon(
+              onPressed: () => context.go('/$type'),
+              icon: const Icon(Icons.arrow_back),
+              label: const Text('Назад'),
+            ),
             Text(
               record.name,
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             for (final e in record.data.entries)
               Text('${labels[e.key] ?? e.key}: ${e.value}'),
-            FilledButton(
-              onPressed: () => context.go('/$type/$id/edit'),
-              child: const Text('Изменить'),
-            ),
-            if (type == 'products')
+            if (canManageRole)
+              FilledButton(
+                onPressed: () => context.go('/$type/$id/edit'),
+                child: const Text('Изменить'),
+              ),
+            if (type == 'products' && canManageRole)
               FilledButton(
                 onPressed: () async {
                   try {
@@ -575,8 +580,8 @@ class RecordDetail extends StatelessWidget {
           ],
         );
       },
-    ),
-  );
+    );
+  }
 }
 
 class RecordForm extends StatefulWidget {
@@ -703,27 +708,25 @@ class _RecordFormState extends State<RecordForm> {
   Widget build(BuildContext context) {
     final db = context.watch<ShopDatabase>();
     if (preparing) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Center(child: CircularProgressIndicator());
     }
     if (prepareError != null) {
-      return Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(prepareError!),
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    prepareError = null;
-                    preparing = true;
-                  });
-                  prepare();
-                },
-                child: const Text('Повторить'),
-              ),
-            ],
-          ),
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(prepareError!),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  prepareError = null;
+                  preparing = true;
+                });
+                prepare();
+              },
+              child: const Text('Повторить'),
+            ),
+          ],
         ),
       );
     }
@@ -732,20 +735,22 @@ class _RecordFormState extends State<RecordForm> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) leave();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.id == null ? 'Создание' : 'Редактирование'),
-          leading: IconButton(
-            onPressed: leave,
-            icon: const Icon(Icons.arrow_back),
-          ),
-        ),
-        body: Form(
-          key: form,
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              for (final f in fieldsFor(widget.type)) ...[
+      child: Form(
+        key: form,
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            TextButton.icon(
+              onPressed: leave,
+              icon: const Icon(Icons.arrow_back),
+              label: const Text('Назад'),
+            ),
+            Text(
+              widget.id == null ? 'Создание записи' : 'Редактирование записи',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            for (final f in fieldsFor(widget.type)) ...[
                 if (f == 'cardNumber')
                   const Padding(
                     padding: EdgeInsets.only(top: 16),
@@ -877,7 +882,6 @@ class _RecordFormState extends State<RecordForm> {
             ],
           ),
         ),
-      ),
     );
   }
 }

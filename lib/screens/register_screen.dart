@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../auth/auth_controller.dart';
 import '../repositories/api_repository.dart' show ApiFailure;
+import '../ui/breakpoints.dart';
 import '../validators.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -85,9 +86,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: Breakpoints.of(context).padding,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: BoxConstraints(
+              maxWidth: Breakpoints.of(context).formMaxWidth,
+            ),
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(24),

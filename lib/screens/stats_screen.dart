@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../repositories/api_repository.dart';
+import '../ui/breakpoints.dart';
 
 /// Просмотр статистики (только администратор).
 class StatsScreen extends StatefulWidget {
@@ -68,11 +69,18 @@ class _StatsScreenState extends State<StatsScreen> {
       ('Активные заказы', _data['orders_active']),
       ('Закрытые заказы', _data['orders_closed']),
     ];
+    final size = Breakpoints.of(context);
     return GridView.count(
-      crossAxisCount: MediaQuery.sizeOf(context).width < 600 ? 2 : 4,
-      padding: const EdgeInsets.all(16),
+      crossAxisCount: size.statColumns,
+      padding: size.insets(context),
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
+      childAspectRatio: switch (size) {
+        ScreenSize.mobile => 2.2,
+        ScreenSize.tablet => 1.8,
+        ScreenSize.desktop => 1.5,
+        ScreenSize.wide => 1.5,
+      },
       children: [
         for (final (label, value) in cards)
           Card(

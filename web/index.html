@@ -1,36 +1,20 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
   <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
+    Если приложение обслуживается не из корня, измените значение href ниже
+    в соответствии с базовым путём. Путь должен начинаться и заканчиваться
+    символом "/".
 
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
+    Это заглушка для base href, подставляемая значением аргумента
+    `--base-href` при `flutter build`.
   -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Каталог снаряжения для скейтбординга ROLL.">
-
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
-
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <meta name="theme-color" content="#193B30">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -43,17 +27,119 @@
 
   <title>ROLL — скейтшоп</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #f7f7f2;
+    }
+
+    /* Экран-заглушка на время загрузки приложения. */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #f7f7f2;
+      color: #193b30;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+        sans-serif;
+      transition: opacity 0.35s ease;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    #splash.splash--hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .splash-logo {
+      font-size: 48px;
+      font-weight: 800;
+      letter-spacing: 6px;
+      line-height: 1;
+    }
+
+    .splash-sub {
+      font-size: 13px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      opacity: 0.65;
+    }
+
+    .splash-spinner {
+      margin-top: 8px;
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(25, 59, 48, 0.18);
+      border-top-color: #193b30;
+      border-radius: 50%;
+      animation: splash-spin 0.9s linear infinite;
+    }
+
+    .splash-hint {
+      font-size: 13px;
+      opacity: 0.6;
+    }
+
+    @keyframes splash-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="splash" role="status" aria-live="polite" aria-label="Загрузка приложения ROLL">
+    <div class="splash-logo">ROLL</div>
+    <div class="splash-sub">скейтшоп</div>
+    <div class="splash-spinner"></div>
+    <div class="splash-hint">Загрузка приложения…</div>
+  </div>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
   <script src="flutter_bootstrap.js" async></script>
+
+  <!-- Снятие экрана-заглушки после появления первого кадра приложения. -->
+  <script>
+    (function () {
+      var splash = document.getElementById('splash');
+      if (!splash) return;
+
+      var startedAt = Date.now();
+      var renderedSelector = 'flutter-view, flt-glass-pane, flt-scene-host';
+
+      function hideSplash() {
+        splash.classList.add('splash--hidden');
+        window.setTimeout(function () {
+          splash.remove();
+        }, 350);
+      }
+
+      function tick() {
+        if (document.querySelector(renderedSelector)) {
+          window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(hideSplash);
+          });
+          return;
+        }
+        // Страховка: не держим заглушку бесконечно, если приложение не поднялось.
+        if (Date.now() - startedAt > 20000) {
+          hideSplash();
+          return;
+        }
+        window.requestAnimationFrame(tick);
+      }
+
+      window.requestAnimationFrame(tick);
+    })();
+  </script>
 </body>
 </html>
-

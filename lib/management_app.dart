@@ -9,6 +9,7 @@ import 'validators.dart';
 import 'auth/auth_controller.dart';
 import 'auth/roles.dart';
 import 'repositories/api_repository.dart' show ApiFailure;
+import 'ui/breakpoints.dart';
 
 class ManagementApp extends StatelessWidget {
   ManagementApp({super.key});
@@ -248,8 +249,7 @@ class _ManagementListState extends State<ManagementList> {
           icon: const Icon(Icons.delete_forever),
         ),
     ];
-    return Padding(
-      padding: const EdgeInsets.all(16),
+    return ResponsiveContent(
       child: Column(
           children: [
             if (db.notice != null) Text(db.notice!),
@@ -393,7 +393,7 @@ class _ManagementListState extends State<ManagementList> {
                     )
                   : visible.isEmpty
                   ? const Center(child: Text('Ничего не найдено'))
-                  : MediaQuery.sizeOf(context).width < 600
+                  : !Breakpoints.of(context).usesTables
                   ? ListView(
                       children: [
                         for (final r in visible)
@@ -544,7 +544,7 @@ class RecordDetail extends StatelessWidget {
         }
         final record = snapshot.data!;
         return ListView(
-          padding: const EdgeInsets.all(24),
+          padding: Breakpoints.of(context).insets(context),
           children: [
             TextButton.icon(
               onPressed: () => context.go('/$type'),
@@ -738,7 +738,7 @@ class _RecordFormState extends State<RecordForm> {
       child: Form(
         key: form,
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: Breakpoints.of(context).insets(context),
           children: [
             TextButton.icon(
               onPressed: leave,

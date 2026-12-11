@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../auth/auth_controller.dart';
 import '../auth/roles.dart';
+import '../ui/breakpoints.dart';
 
 const sectionTitles = {
   'products': 'Каталог',
@@ -105,77 +106,137 @@ class _HomeShellState extends State<HomeShell> {
     final role = auth.user?.role;
     final sections = menuSections(role);
     final section = _section;
-    return Listener(
-      onPointerDown: (_) => auth.activate(),
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text('ROLL · ${sectionTitles[section] ?? 'Каталог'}'),
-          actions: [
-            if (auth.user != null) ...[
-              Chip(
-                avatar: const Icon(Icons.badge_outlined, size: 18),
-                label: Text(auth.user!.roleLabel),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Center(
-                  child: Text(
-                    auth.user!.displayName,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
+    final size = Breakpoints.of(context);
+    final selectedIndex = sections.indexOf(section);
+
+    final appBar = AppBar(
+      title: Text('ROLL · ${sectionTitles[section] ?? 'Каталог'}'),
+      actions: [
+        if (auth.user != null) ...[
+          if (!size.isMobile) ...[
+            Chip(
+              avatar: const Icon(Icons.badge_outlined, size: 18),
+              label: Text(auth.user!.roleLabel),
+            ),
+            const SizedBox(width: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: Text(
+                  auth.user!.displayName,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
-              IconButton(
-                tooltip: 'Выйти',
-                onPressed: _logout,
-                icon: const Icon(Icons.logout),
-              ),
-              const SizedBox(width: 8),
-            ],
+            ),
+          ],
+          IconButton(
+            tooltip: 'Выйти',
+            onPressed: _logout,
+            icon: const Icon(Icons.logout),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ],
+    );
+
+    final Widget scaffold;
+    if (!size.usesSideNavigation || sections.length < 2) {
+      scaffold = Scaffold(
+        appBar: appBar,
+        bottomNavigationBar: _BottomSections(
+          sections: sections,
+          selected: section,
+          onSelected: (value) => context.go('/$value'),
+        ),
+        body: widget.child,
+      );
+    } else {
+      scaffold = Scaffold(
+        appBar: appBar,
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: selectedIndex < 0 ? null : selectedIndex,
+              onDestinationSelected: (index) =>
+                  context.go('/${sections[index]}'),
+              extended: size.usesNavigationLabels,
+              labelType: size.usesNavigationLabels
+                  ? null
+                  : NavigationRailLabelType.none,
+              destinations: [
+                for (final s in sections)
+                  NavigationRailDestination(
+                    icon: Icon(sectionIcons[s]),
+                    label: Text(sectionTitles[s]!),
+                  ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: widget.child),
           ],
         ),
-        drawer: Drawer(
-          child: SafeArea(
-            child: ListView(
-              children: [
-                DrawerHeader(
+      );
+    }
+
+    return Listener(
+      onPointerDown: (_) => auth.activate(),
+      child: scaffold,
+    );
+  }
+}
+
+/// Нижняя навигация для узких экранов. Полоса прокручивается горизонтально,
+/// чтобы все разделы оставались доступными и ничего не выходило за край.
+class _BottomSections extends StatelessWidget {
+  final List<String> sections;
+  final String selected;
+  final ValueChanged<String> onSelected;
+  const _BottomSections({
+    required this.sections,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      elevation: 8,
+      color: scheme.surface,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            itemCount: sections.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 4),
+            itemBuilder: (context, index) {
+              final value = sections[index];
+              final active = value == selected;
+              final color = active ? scheme.primary : scheme.onSurfaceVariant;
+              return InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => onSelected(value),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      Icon(sectionIcons[value], color: color),
+                      const SizedBox(height: 2),
                       Text(
-                        auth.user?.displayName ?? '',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        sectionTitles[value] ?? value,
+                        style: TextStyle(color: color, fontSize: 11),
                       ),
-                      Text(auth.user?.roleLabel ?? ''),
                     ],
                   ),
                 ),
-                for (final s in sections)
-                  ListTile(
-                    leading: Icon(sectionIcons[s]),
-                    title: Text(sectionTitles[s]!),
-                    selected: s == section,
-                    onTap: () {
-                      context.go('/$s');
-                      Navigator.pop(context);
-                    },
-                  ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.logout),
-                  title: const Text('Выйти'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _logout();
-                  },
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ),
-        body: widget.child,
       ),
     );
   }

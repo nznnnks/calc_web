@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/breakpoints.dart';
+
 class TableColumnSpec<T> {
   final String label;
   final String? sortField;
@@ -39,7 +41,7 @@ class EntityTable<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      if (MediaQuery.sizeOf(context).width < 600) {
+      if (!Breakpoints.of(context).usesTables) {
         return ListView.builder(
           itemCount: items.length,
           itemBuilder: (context, index) {

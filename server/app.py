@@ -460,8 +460,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {'items': all_orders})
 
             if self.command == 'POST' and not id:
-                require_role(user, {'manager', 'admin'})
                 customer_id = str(body.get('customer', ''))
+                if user['role'] == 'customer':
+                    # Покупатель оформляет заказ только на себя
+                    customer_id = user['id']
+                else:
+                    require_role(user, {'manager', 'admin'})
                 product_id = str(body.get('product', ''))
                 try:
                     days = max(1, min(int(body.get('days', 7)), 365))

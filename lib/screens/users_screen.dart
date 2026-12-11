@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../auth/roles.dart';
 import '../repositories/api_repository.dart';
+import '../ui/breakpoints.dart';
 
 /// Управление пользователями и ролями (только администратор).
 class UsersScreen extends StatefulWidget {
@@ -77,8 +78,50 @@ class _UsersScreenState extends State<UsersScreen> {
         ),
       );
     }
+    final size = Breakpoints.of(context);
+    if (size.usesTables) {
+      return ListView(
+        padding: size.insets(context),
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columns: const [
+                DataColumn(label: Text('Имя')),
+                DataColumn(label: Text('Логин')),
+                DataColumn(label: Text('Роль')),
+              ],
+              rows: [
+                for (final u in _items)
+                  DataRow(
+                    cells: [
+                      DataCell(Text('${u['name'] ?? u['username']}')),
+                      DataCell(Text('@${u['username']}')),
+                      DataCell(
+                        DropdownButton<String>(
+                          value: '${u['role']}',
+                          items: [
+                            for (final entry in roleLabels.entries)
+                              DropdownMenuItem(
+                                value: entry.key,
+                                child: Text(entry.value),
+                              ),
+                          ],
+                          onChanged: _saving.contains('${u['id']}')
+                              ? null
+                              : (v) => _changeRole(u, v ?? 'customer'),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: size.insets(context),
       children: [
         for (final u in _items)
           Card(

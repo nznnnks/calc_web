@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../repositories/api_repository.dart';
+import '../ui/breakpoints.dart';
 
 String orderStatusLabel(String status) =>
     status == 'active' ? 'Активен' : 'Закрыт';
@@ -26,12 +27,17 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _products = [];
   final _busy = <String>{};
+  String? _productId;
+  int _days = 7;
+  bool _creating = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadProducts();
   }
 
   Future<void> _load() async {
@@ -55,6 +61,41 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     }
   }
 
+  Future<void> _loadProducts() async {
+    try {
+      final products = await context
+          .read<ApiRepository>()
+          .references('products');
+      if (!mounted) return;
+      setState(() => _products = products);
+    } catch (_) {
+      // справочник товаров не критичен для списка заказов
+    }
+  }
+
+  Future<void> _create() async {
+    if (_productId == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Выберите товар')));
+      return;
+    }
+    setState(() => _creating = true);
+    try {
+      await context.read<ApiRepository>().placeOrder(_productId!, days: _days);
+      if (mounted) {
+        setState(() => _productId = null);
+        await _load();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
   Future<void> _extend(String id) async {
     setState(() => _busy.add(id));
     try {
@@ -74,47 +115,124 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+  Widget _createForm() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Wrap(
+          spacing: 16,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(_error!),
-            TextButton(onPressed: _load, child: const Text('Повторить')),
+            DropdownButton<String>(
+              value: _productId,
+              hint: const Text('Товар'),
+              items: [
+                for (final p in _products)
+                  DropdownMenuItem(
+                    value: '${p['id']}',
+                    child: Text('${p['name'] ?? ''}'),
+                  ),
+              ],
+              onChanged: _creating
+                  ? null
+                  : (v) => setState(() => _productId = v),
+            ),
+            DropdownButton<int>(
+              value: _days,
+              items: [
+                for (final d in [7, 14, 30])
+                  DropdownMenuItem(value: d, child: Text('$d дн.')),
+              ],
+              onChanged: _creating
+                  ? null
+                  : (v) => setState(() => _days = v ?? 7),
+            ),
+            FilledButton.icon(
+              onPressed: _creating ? null : _create,
+              icon: const Icon(Icons.add_shopping_cart),
+              label: Text(_creating ? 'Создание…' : 'Оформить заказ'),
+            ),
           ],
         ),
-      );
-    }
-    if (_items.isEmpty) {
-      return const Center(child: Text('У вас пока нет заказов'));
-    }
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = Breakpoints.of(context).insets(context);
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: padding,
       children: [
-        for (final o in _items)
-          Card(
-            child: ListTile(
-              title: Text('${o['product_name'] ?? ''}'),
-              subtitle: Text(
-                'Срок: ${formatDue('${o['due'] ?? ''}')}\n'
-                'Статус: ${orderStatusLabel('${o['status'] ?? ''}')}',
-              ),
-              isThreeLine: true,
-              trailing: o['status'] == 'active'
-                  ? FilledButton.tonal(
-                      onPressed: _busy.contains(o['id'])
-                          ? null
-                          : () => _extend('${o['id']}'),
-                      child: const Text('Продлить'),
-                    )
-                  : null,
+        _createForm(),
+        const SizedBox(height: 16),
+        if (_loading)
+          const Center(child: CircularProgressIndicator())
+        else if (_error != null)
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_error!),
+                TextButton(onPressed: _load, child: const Text('Повторить')),
+              ],
             ),
-          ),
+          )
+        else if (_items.isEmpty)
+          const Center(child: Text('У вас пока нет заказов'))
+        else if (Breakpoints.of(context).usesTables)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columns: const [
+                DataColumn(label: Text('Товар')),
+                DataColumn(label: Text('Срок')),
+                DataColumn(label: Text('Статус')),
+                DataColumn(label: Text('Действия')),
+              ],
+              rows: [
+                for (final o in _items)
+                  DataRow(
+                    cells: [
+                      DataCell(Text('${o['product_name'] ?? ''}')),
+                      DataCell(Text(formatDue('${o['due'] ?? ''}'))),
+                      DataCell(Text(orderStatusLabel('${o['status'] ?? ''}'))),
+                      DataCell(
+                        o['status'] == 'active'
+                            ? FilledButton.tonal(
+                                onPressed: _busy.contains(o['id'])
+                                    ? null
+                                    : () => _extend('${o['id']}'),
+                                child: const Text('Продлить'),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          )
+        else
+          for (final o in _items)
+            Card(
+              child: ListTile(
+                title: Text('${o['product_name'] ?? ''}'),
+                subtitle: Text(
+                  'Срок: ${formatDue('${o['due'] ?? ''}')}\n'
+                  'Статус: ${orderStatusLabel('${o['status'] ?? ''}')}',
+                ),
+                isThreeLine: true,
+                trailing: o['status'] == 'active'
+                    ? FilledButton.tonal(
+                        onPressed: _busy.contains(o['id'])
+                            ? null
+                            : () => _extend('${o['id']}'),
+                        child: const Text('Продлить'),
+                      )
+                    : null,
+              ),
+            ),
       ],
     );
   }
@@ -243,7 +361,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: Breakpoints.of(context).insets(context),
       children: [
         Card(
           child: Padding(
@@ -315,6 +433,59 @@ class _OrdersScreenState extends State<OrdersScreen> {
           )
         else if (_orders.isEmpty)
           const Center(child: Text('Заказов нет'))
+        else if (Breakpoints.of(context).usesTables)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columns: const [
+                DataColumn(label: Text('Товар')),
+                DataColumn(label: Text('Покупатель')),
+                DataColumn(label: Text('Срок')),
+                DataColumn(label: Text('Статус')),
+                DataColumn(label: Text('Действия')),
+              ],
+              rows: [
+                for (final o in _orders)
+                  DataRow(
+                    cells: [
+                      DataCell(Text('${o['product_name'] ?? ''}')),
+                      DataCell(Text('${o['customer_name'] ?? ''}')),
+                      DataCell(
+                        Text(formatDue(o['due']?.toString() ?? '')),
+                      ),
+                      DataCell(
+                        Text(
+                          orderStatusLabel(o['status']?.toString() ?? ''),
+                        ),
+                      ),
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (o['status'] == 'active') ...[
+                              IconButton(
+                                tooltip: 'Продлить',
+                                onPressed: _busy.contains(o['id'])
+                                    ? null
+                                    : () => _extend('${o['id']}'),
+                                icon: const Icon(Icons.more_time),
+                              ),
+                              IconButton(
+                                tooltip: 'Закрыть',
+                                onPressed: _busy.contains(o['id'])
+                                    ? null
+                                    : () => _close('${o['id']}'),
+                                icon: const Icon(Icons.check_circle_outline),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          )
         else
           for (final o in _orders)
             Card(

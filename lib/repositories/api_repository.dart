@@ -312,6 +312,17 @@ class ApiRepository {
     ),
   );
 
+  /// Покупатель оформляет заказ на себя: покупатель в теле не передаётся,
+  /// сервер подставляет текущего пользователя.
+  Future<Map<String, dynamic>> placeOrder(String product, {int days = 7}) async =>
+      Map<String, dynamic>.from(
+        await _request(
+          '/orders',
+          method: 'POST',
+          body: {'product': product, 'days': days},
+        ),
+      );
+
   Future<Map<String, dynamic>> closeOrder(String id) async =>
       Map<String, dynamic>.from(
         await _request('/orders/$id/close', method: 'POST'),

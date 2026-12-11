@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../auth/auth_controller.dart';
 import '../auth/roles.dart';
 import '../repositories/api_repository.dart' show ApiFailure;
+import '../ui/breakpoints.dart';
 import '../validators.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -56,9 +57,11 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: Breakpoints.of(context).padding,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: BoxConstraints(
+              maxWidth: Breakpoints.of(context).formMaxWidth,
+            ),
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(24),
